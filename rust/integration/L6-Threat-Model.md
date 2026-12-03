@@ -1,0 +1,21 @@
+# L6 — Threat model
+
+**PRELIMINARY — incomplete discovery; NOT approved for implementation.** Pinned baseline `e7991547704da5b36670b69fe5a19a8769a58c9d`. No production changes, dependencies, builds, tests, or benchmarks performed. Full independent audit/skill evidence and exhaustive two-pass source inspection remain outstanding. All choices below are proposals unless explicitly identified as approved.
+
+Assets: subscription credentials, identities, provider catalog/history integrity, API keys, pairing tokens, playback URLs, LAN reachability and TV memory/CPU. Boundaries: phone↔TV LAN; configured provider; fixed third-party API; untrusted returned URL; L6↔L7 vault/runtime/renderer and L4 staging; logs/CI. Attacker may control LAN traffic, external provider response, DNS or redirect. OS compromise outside scope; APK key extractable.
+ 
+| Threat | Mitigation and owner | Residual / tests |
+|---|---|---|
+| HTTP interception/downgrade | HTTPS default proposal, no downgrade; D01 explicit opt-in if approved; L6/L7 | HTTP secrets remain plaintext; T025–029 |
+| Credential redirect leak | disable automatic redirects, no foreign-origin query/path/header/cookie; L7 media parity | CDN D12; T026/027 |
+| DNS rebinding/SSRF | actual peer validation for each connect incl IPv4-mapped IPv6, DNS candidates, deny private/link-local/loopback/reserved for untrusted returned URLs; explicit private origin D10 | route/TLS/Android evidence pending; T025/049 |
+| Malicious JSON/decompression/DoS | wire/decoded byte, record/field/depth/queue caps, parser cancellation, finite deadlines, bounded retry | thresholds pending baseline; T006–021/033/035 |
+| Silent catalog deletion | strict identities, duplicate detection, verified end, stage-only and atomic promote L4/L5 | valid subset without authoritative count unknowable; T005/009/013/051 |
+| Confused deputy / stale metadata | scoped lease and original envelope, L3 generation, L4 cancels/discards | later consumer tests T022–024/036/037 |
+| Invalid TLS | chain and hostname validation, no bypass, D09 trust parity | private CA approval if needed; T028/042 |
+| Logs/test fixture/APK exposure | typed safe events, no URLs/headers/bodies, synthetic credentials, L7 Keystore | transient process memory and APK key extractable; T029/055 |
+| Untrusted artwork/subtitle/trailer | fixed TMDB host, typed refs, returned-link policy and L7 executor checks | D12/D13 compatibility; T025/040/053 |
+| Dependency vulnerabilities | pin/lock, provenance/license/advisory audit, SBOM | new advisories possible; T055 |
+ 
+## R6 local pairing
+Existing HTTP page and RSA public key are unauthenticated; JS/key can be changed by active LAN attacker, including before encryption. Existing RSA PKCS1 v1.5 chunk encryption is not authenticated channel. Code in HTTP query/body, channel capacity insufficient after drain, wildcard bind, no explicit attempt rate limit, wall clock expiry. Threats: code guessing, replay, racing submissions, old session, connection exhaustion/slowloris, ambiguous framing, unauthorized interface, Host/Origin spoofing. Controls independent of D02: CSPRNG, shared L3 Session atomically accepts once, monotonic 5-minute expiration, explicit LAN binding, global/per-source rate and connection limits, bounded headers/body/total time, exact routes/Host/Origin/content-type, no permissive CORS, reject ambiguous TE/CL and duplicate fields, generic errors, close all clients/listener/tasks, invalidate key and session, no secret logging. D02 conflict: legacy HTTP protects at most against some passive observers; not active MITM. Prefer independently authenticated trusted client/channel (trusted companion or trusted HTTPS origin with out-of-band device binding; requires product authorization and browser trust feasibility). Manual TV entry safe fallback while unresolved. A fingerprint or QR rendered by the same unauthenticated JS is not sufficient; trusted code execution required. No custom cryptographic protocol, no cloud, no silent mandatory HTTPS contrary to README. T030/031/038/039/050, G3 LAN device. Residual risk not accepted. [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html), [RFC8446](https://www.rfc-editor.org/info/rfc8446/), [Keystore](https://developer.android.com/privacy-and-security/keystore).
