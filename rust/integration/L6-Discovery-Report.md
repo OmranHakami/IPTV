@@ -1,6 +1,30 @@
-# L6 — Repository discovery report
+# L6 repository discovery report
 
-**PRELIMINARY — incomplete discovery; NOT approved for implementation.** Pinned baseline `e7991547704da5b36670b69fe5a19a8769a58c9d`. No production changes, dependencies, builds, tests, or benchmarks performed. Full independent audit/skill evidence and exhaustive two-pass source inspection remain outstanding. All choices below are proposals unless explicitly identified as approved.
+**WP01 complete for the pinned production baseline. Overall L6 verdict remains HOLD.**
+
+Production commit `e7991547704da5b36670b69fe5a19a8769a58c9d` resolves to tree `50d0803c1a776fc11c93f151b5559b278e43ac2b`. The recursive tree returned by commit and the tree returned by tree ID agree. The complete inventory lists 112 files. Both source passes covered 98 relevant files. The other 14 are explicitly classified assets, UI resource values, wrapper boilerplate or ignore files. The 98 retrieved UTF-8 bodies were independently hashed using Git's blob format and all matched their tree entries. Review-branch material is counted separately.
+
+| Inspection evidence | Scope |
+|---|---|
+| [Baseline inventory](WP01-Baseline-Inventory.md) | Classification, path and blob ID for all 112 files |
+| [Protocols](WP01-Protocols.md) | 19 files covering service functions, LAN assets, credentials and network policy |
+| [Callers and ownership](WP01-Callers-and-Ownership.md) | 28 files covering Kotlin callers, storage, UI and Rust domain authority |
+| [Test evidence](WP01-Test-Evidence.md) | 31 baseline test files covering contract examples, assertions and limits |
+| [Build and prior evidence](WP01-Build-and-Prior-Evidence.md) | 20 baseline files plus 22 distinct reviewer blobs at `5d22c8c605ce657a051e7266e240cf5e6c301c7a` |
+
+The first pass located functions, payloads, dependencies and consumers. The second traced correctness and failure semantics across those boundaries. These are static conclusions. No runtime measurements or test runs were made in WP01.
+
+## Corrections and integration consequences
+
+| Evidence | Conclusion | Design responsibility |
+|---|---|---|
+| [Scope transaction](../../app/src/main/java/com/oh/tv/data/OhRepository.kt#L116-L144), [row parser](../../app/src/main/java/com/oh/tv/data/remote/StreamingArrayParser.kt#L14-L29), [catalog rollback test](../../app/src/androidTest/java/com/oh/tv/data/CatalogSyncTest.kt#L116-L162) | Exceptions roll back the entire scope. A row skipped without an exception can still lead to a successful empty replacement. Category and item reads share the transaction. | L6 must distinguish validated empty from rejected input. L4/L5 commit only a validated scope. |
+| [Movie completion](../../app/src/main/java/com/oh/tv/data/OhRepository.kt#L315-L336), [series completion](../../app/src/main/java/com/oh/tv/data/OhRepository.kt#L340-L357) | Movies re-read and check match inputs inside a transaction. Series TMDB completion falls back to the originally captured item when the row is missing, then upserts. A late response can restore a deleted row or attach metadata to changed inputs. Episode-detail rollback tests exercise a different function. | L6 validates response IDs. L3/L4/L5 verify match generation, account lifetime and current row at commit. |
+| [Pairing consumer](../../app/src/main/java/com/oh/tv/ui/OhViewModel.kt#L236-L259), [server](../../app/src/main/java/com/oh/tv/data/remote/LocalPairingServer.kt#L155-L171), [L3 acceptance](../domain/src/pairing.rs#L33-L49) | Draining a queue releases capacity before the UI stops the listener. A second accepted enqueue is possible. This source path does not establish a second account connection. | Use shared L3 single-consumption state and a monotonic clock. L7 owns listener and keys. |
+| [Auth mapping](../../app/src/main/java/com/oh/tv/data/remote/XtreamGateway.kt#L24-L49) | Missing or unparseable auth maps to invalid credentials. Other decoding exceptions can surface as network failures. | L6 preserves wire, transport and explicit provider rejection as separate outcomes for L3. |
+| [Bounded subtitle read](../../app/src/main/java/com/oh/tv/data/remote/OpenSubtitlesGateway.kt#L67-L115), [catalog batch test](../../app/src/test/java/com/oh/tv/data/remote/StreamingArrayParserTest.kt#L10-L35) | Subtitle downloads enforce actual byte length. Catalog batching bounds accepted rows per callback, but materializes each row and has no corresponding per-row byte bound. | Size and cancellation verification must cover a single large record as well as a large record count. |
+
+The existing endpoint matrix and preliminary audit trail follow. The historical tracker records what had been inspected at the preliminary commit. Current inspection coverage is recorded in the five documents above. Dependency selection, experiments, independent L6 review and implementation authorization remain outside this WP01 verdict.
 
 ## Evidence and scope
 main equals pinned merge, zero changes since merge, approved implementation comparison zero files; merge tree 50d0803c1a776fc11c93f151b5559b278e43ac2b. [PR63](https://github.com/OmranHakami/IPTV/pull/63), [merge evidence](https://github.com/OmranHakami/IPTV/pull/63#issuecomment-7210178099), [comparison](https://github.com/OmranHakami/IPTV/compare/b660f685e21f014fe50d475fb6fe7d12f16d5cab...e7991547704da5b36670b69fe5a19a8769a58c9d). Branch search no matches; isolated branch created from baseline. Independent review SHA 5d22c8c605ce657a051e7266e240cf5e6c301c7a tree accessible, contains test sources, workflows, fuzz, allocation, benchmark/mutation artifacts. Review-branch VERIFICATION.md retrieved; full original report bundle and skill register not recovered. [L3 main verification](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/rust/domain/VERIFICATION.md), [spec](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/rust/domain/Domain-Layer.md), [review tree](https://github.com/OmranHakami/IPTV/tree/5d22c8c605ce657a051e7266e240cf5e6c301c7a). Prior CI results are historical; not rerun.
@@ -27,7 +51,7 @@ Source prefix app/src/main/java/com/oh/tv/. GET unless specified. Xtream schema 
 | CredentialVault / SubtitleCredentialStore | no endpoint | AndroidKeyStore AES-GCM | L7 secure persistence; account binding review needed |
 | EPG/movie detail | README current/next EPG when available; movie catalog metadata | epg ID only observed; no separate endpoint found in inspected gateways | D11 scope, no new endpoint authorization |
  
-## Tracker (pinned SHA above)
+## Historical tracker from the preliminary design commit
 P1 = functional excerpts or source; P2 = second full retrieval with boundary/security review where noted. Not every file reviewed twice. Paths relative to app/src/main/java/com/oh/tv/ except explicit. Links to source are pinned; tests listed but not inspected/executed.
  
 | File | Functions | First pass | Second pass / dependencies | Status |
@@ -73,5 +97,5 @@ Relevant unit tests under app/src/test/java/com/oh/tv/data/remote/: BoundedSubti
 ## Five source-confirmed findings, runtime not reproduced
 C01 high: parser discards nonobject/empty rows, repository skips absent identity then deletes stale and counts zero as empty. [Parser](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/app/src/main/java/com/oh/tv/data/remote/StreamingArrayParser.kt#L16-L29), [repository](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/app/src/main/java/com/oh/tv/data/OhRepository.kt#L382-L413). C02 high: JS and RSA public key served unauthenticated HTTP; active MITM can alter them. [Server](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/app/src/main/java/com/oh/tv/data/remote/LocalPairingServer.kt), [JS](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/app/src/main/assets/pairing/link.js). C03 high: missing TMDB response ID replaced with requested ID, no exact check. [Line 61](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/app/src/main/java/com/oh/tv/data/remote/TmdbGateway.kt#L61). C04 medium: total Xtream timeout disabled; idle timeout insufficient against indefinite progress. [Lines14–21](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/app/src/main/java/com/oh/tv/data/remote/XtreamGateway.kt#L14-L21). C05 medium: channel capacity not atomic one-time acceptance after drain; explicit attempt rate limit absent in shown code, wildcard binding, wall-clock expiry. [Server](https://github.com/OmranHakami/IPTV/blob/e7991547704da5b36670b69fe5a19a8769a58c9d/app/src/main/java/com/oh/tv/data/remote/LocalPairingServer.kt#L155-L172). Risks not counted as additional confirmed runtime defects: auth false default, lossy coercions, series stale metadata, default redirects, embedded TMDB key, EPG endpoint unconfirmed. Test and independent review required.
  
-## Self-review status
+## Historical self-review at 8bf7b2e
 Partial completeness pass: all requested scope categories mapped; added artwork/YouTube, optional existing subtitles and EPG scope decision. Complete two-pass source inspection, full audit and previous skill register not achieved. Partial architecture pass: corrected staged completion, cancellation race, bounded ledger, no duplicate L3 decision, native trust not assumed, pairing MITM residual, no fabricated performance or implementation readiness. Exact function inventory/traceability, dependency/licensing evaluation, full file tracker and independent review still require work. Do not declare design complete. Stop affected security/feature choices pending approval, continue only unaffected discovery.
